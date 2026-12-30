@@ -199,6 +199,13 @@
       backdrop-filter: blur(22px) saturate(180%);
       -webkit-backdrop-filter: blur(22px) saturate(180%);
       border-bottom: 1px solid var(--border);
+      transition: transform 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
+      will-change: transform;
+    }
+    @media (max-width: 768px) {
+      .app-header.header-hidden {
+        transform: translateY(-105%);
+      }
     }
     .header-inner {
       display: flex; align-items: center; justify-content: space-between;
@@ -220,10 +227,18 @@
       font-size: 11px; font-weight: 600; color: var(--muted);
       display: flex; align-items: center; gap: 7px; margin-top: 1px;
     }
-    .sync-dot-wrap { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: var(--emerald); }
+    .sync-dot-wrap {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; color: var(--emerald);
+      padding: 1px 6px; border-radius: 9999px; background: var(--emerald-soft);
+      transition: opacity 0.15s ease;
+    }
+    .sync-dot-wrap:active { opacity: 0.7; }
+    .sync-dot-wrap.local { color: var(--gold); background: var(--gold-soft); }
+    .sync-dot-wrap.error { color: var(--red); background: var(--red-soft); }
     .sync-dot {
-      width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald); animation: pulse 2s infinite;
+      width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+      box-shadow: 0 0 8px currentColor; animation: pulse 2s infinite;
     }
     @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
 
@@ -573,6 +588,30 @@
       background: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text);
     }
 
+    .week-match-editor {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 13px; margin-bottom: 12px;
+    }
+    .week-match-editor-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .week-pair-grid {
+      display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 8px;
+    }
+    @media (min-width: 520px) {
+      .week-pair-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .week-team-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 13px; padding: 10px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .code-box {
+      background: var(--input-bg); border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; color: var(--text-secondary); overflow-x: auto; white-space: pre; line-height: 1.5;
+    }
+
     .toast {
       position: fixed; bottom: 98px; left: 50%; transform: translateX(-50%) translateY(18px);
       background: rgba(20, 27, 36, 0.95); color: #f8fafc; border: 1px solid rgba(52, 211, 153, 0.5);
@@ -601,7 +640,7 @@
           <div class="brand-title">Race to the Shilaif Cup</div>
           <div class="brand-sub">
             <span>Yas Acres · 9-Hole Match Play</span>
-            <span id="sync-badge" class="sync-dot-wrap"><span class="sync-dot"></span>Live</span>
+            <button type="button" id="sync-badge" class="sync-dot-wrap local" onclick="openSyncModal()" title="View live sync status"><span class="sync-dot"></span>Local</button>
           </div>
         </div>
       </div>
@@ -683,6 +722,24 @@
         <button class="theme-pill-btn" onclick="closeModal('hole-modal')" aria-label="Close">✕</button>
       </div>
       <div id="hole-modal-body"></div>
+    </div>
+  </div>
+  <div id="week-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('week-modal')">
+    <div class="modal-panel" style="max-width:600px">
+      <div class="modal-header">
+        <div><div class="modal-title" id="week-modal-title">Create Matchweek</div><div class="section-sub" id="week-modal-sub">Configure week details and foursome pairings</div></div>
+        <button class="theme-pill-btn" onclick="closeModal('week-modal')" aria-label="Close">✕</button>
+      </div>
+      <div id="week-modal-body"></div>
+    </div>
+  </div>
+  <div id="sync-modal" class="modal-backdrop" onclick="if(event.target===this) closeModal('sync-modal')">
+    <div class="modal-panel" style="max-width:520px">
+      <div class="modal-header">
+        <div><div class="modal-title">Live Sync Status</div><div class="section-sub">Real-time multi-device score synchronization</div></div>
+        <button class="theme-pill-btn" onclick="closeModal('sync-modal')" aria-label="Close">✕</button>
+      </div>
+      <div id="sync-modal-body"></div>
     </div>
   </div>
 
@@ -1279,9 +1336,19 @@
       expandedMatches: {},
       scorer: loadSession(),
       scoreModal: null,
+      weekModalDraft: null,
+      confirmDeleteWeekId: null,
       autoAdvance: true,
-      syncStatus: 'local'
+      syncStatus: 'local',
+      syncError: null,
+      syncSaving: false,
+      syncClientId: 'c_' + Math.random().toString(36).slice(2, 10),
+      lastUpdatedAt: 0
     };
+
+    function isAdmin() {
+      return Boolean(state.scorer && state.scorer.username === 'rcox');
+    }
 
     const CROWN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>';
 
@@ -1489,7 +1556,18 @@
         else { btn.textContent = 'Scorer Login'; btn.classList.remove('logged-in'); }
       }
       const sb = document.getElementById('sync-badge');
-      if (sb) sb.innerHTML = '<span class="sync-dot"></span>' + (state.syncStatus === 'cloud' ? 'Cloud Sync' : 'Live');
+      if (sb) {
+        sb.classList.remove('local', 'error');
+        if (state.syncStatus === 'cloud') {
+          sb.innerHTML = '<span class="sync-dot"></span>' + (state.syncSaving ? 'Syncing…' : 'Live Sync');
+        } else if (state.syncStatus === 'error') {
+          sb.classList.add('error');
+          sb.innerHTML = '<span class="sync-dot"></span>Sync Err';
+        } else {
+          sb.classList.add('local');
+          sb.innerHTML = '<span class="sync-dot"></span>Local Only';
+        }
+      }
 
       const root = document.getElementById('app-root');
       if (!root) return;
@@ -1502,6 +1580,7 @@
     function renderHomeTab() {
       const standings = computeStandings();
       const week = state.data.weeks.find(function (w) { return w.id === state.selectedWeekId; }) || state.data.weeks[0];
+      if (week && week.id !== state.selectedWeekId) state.selectedWeekId = week.id;
 
       const stHtml = standings.map(function (s, idx) {
         return '<div class="standing-mini">' +
@@ -1515,13 +1594,21 @@
       const pills = state.data.weeks.map(function (w) {
         return '<button class="week-pill ' + (w.id === week.id ? 'active' : '') + '" onclick="selectWeek(\'' + w.id + '\')">' +
           '<span>' + w.label + ' · ' + w.date + '</span><span class="week-tag">' + w.status + '</span></button>';
-      }).join('') + (state.scorer ? '<button class="week-pill" onclick="addMatchweek()">+ Add Matchweek</button>' : '');
+      }).join('') + (isAdmin() ? '<button class="week-pill" style="border-color:var(--emerald);color:var(--emerald)" onclick="openWeekModal()">+ New Week</button>' : '');
+
+      const adminWeekBar = isAdmin() && week
+        ? '<div class="section-header" style="margin-bottom:-4px">' +
+            '<div class="section-sub">Managing <strong>' + week.label + ' (' + week.date + ')</strong> · ' + week.matches.length + ' match' + (week.matches.length === 1 ? '' : 'es') + '</div>' +
+            '<button class="btn-secondary" style="padding:7px 12px" onclick="openWeekModal(\'' + week.id + '\')">✎ Edit Week &amp; Matches</button>' +
+          '</div>'
+        : '';
 
       return '<section class="card card-pad">' +
         '<div class="section-header" style="margin-bottom:10px"><div><div class="section-title">Season Standings</div><div class="section-sub">Win = 3 pts · Tie = 1 pt · Loss = 0 pts</div></div><span class="badge badge-live">9-Hole Scramble</span></div>' +
         '<div class="standings-grid">' + stHtml + '</div></section>' +
         '<div class="pill-row">' + pills + '</div>' +
-        '<section class="matches-list">' + week.matches.map(function (m) { return renderMatchCard(week, m); }).join('') + '</section>';
+        adminWeekBar +
+        '<section class="matches-list">' + (week ? week.matches.map(function (m) { return renderMatchCard(week, m); }).join('') : '') + '</section>';
     }
 
     function renderMatchCard(week, m) {
@@ -1720,19 +1807,26 @@
             '<div class="hole-card-inner"><div class="hole-card-svg">' + renderHoleSVG(h.hole, false) + '</div>' +
             '<div style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0">' +
               '<div><div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="font-size:15px;font-weight:800">Hole ' + h.hole + ' · ' + h.name + '</div><span class="badge badge-muted tabular">SI ' + h.si + '</span></div>' +
-              '<div class="tabular" style="font-size:12px;color:var(--emerald);font-weight:700;margin-top:2px">Par ' + h.par + ' · ' + h.yards + ' yds <span style="color:var(--muted)">(' + h.dir + ')</span></div>' +
-              '<div class="tabular" style="font-size:11px;color:var(--muted);margin-top:4px">F: ' + h.front + ' · C: ' + h.center + ' · B: ' + h.back + ' · ' + h.greenDepth + '</div></div>' +
-              '<div style="font-size:12px;color:var(--text-secondary)">' + h.tip + '</div>' +
-              '<div class="tabular" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:6px"><span>Avg: <strong style="color:var(--text)">' + avg + '</strong></span><span style="color:var(--purple);font-weight:700">Yardage Book →</span></div>' +
+              '<div class="tabular" style="font-size:12px;font-weight:700;color:var(--emerald);margin-top:3px">Par ' + h.par + ' · ' + h.yards + ' yds</div>' +
+              '<div style="font-size:11px;color:var(--muted);margin-top:5px;line-height:1.4">' + h.hazards[0] + '</div></div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid var(--border);font-size:11px"><span style="color:var(--muted)">League Avg</span><strong class="tabular">' + avg + '</strong></div>' +
             '</div></div></article>';
         }).join('') + '</div>';
     }
 
-    /* =========================================================================
-       7. INTERACTIONS, MODALS & LIVE SYNC
-       ========================================================================= */
-    window.closeModal = function (id) { const el = document.getElementById(id); if (el) el.classList.remove('open'); };
-    window.setTab = function (t) { state.activeTab = t; renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    window.closeModal = function (id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+      if (id === 'score-modal') state.scoreModal = null;
+      if (id === 'week-modal') { state.weekModalDraft = null; state.confirmDeleteWeekId = null; }
+    };
+    window.setTab = function (t) {
+      state.activeTab = t;
+      const hdr = document.querySelector('.app-header');
+      if (hdr) hdr.classList.remove('header-hidden');
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
     window.selectWeek = function (id) { state.selectedWeekId = id; renderApp(); };
     window.setRosterView = function (v) { state.rosterView = v; renderApp(); };
     window.setStandingsView = function (v) { state.standingsView = v; renderApp(); };
@@ -1748,7 +1842,11 @@
         body.innerHTML = '<div style="padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--border);margin-bottom:14px">' +
           '<div style="font-weight:800;font-size:16px">' + state.scorer.name + '</div>' +
           '<div style="font-size:12px;color:var(--muted);margin-top:2px">@' + state.scorer.username + ' · <span style="color:' + (t ? t.color : 'var(--emerald)') + ';font-weight:700">' + state.scorer.teamName + '</span></div>' +
-          '<div style="margin-top:10px;display:flex;gap:6px"><span class="badge badge-live">Authorized Scorer</span>' + (state.scorer.isCaptain ? '<span class="badge badge-gold">Captain</span>' : '') + '</div></div>' +
+          '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><span class="badge badge-live">Authorized Scorer</span>' +
+          (state.scorer.isCaptain ? '<span class="badge badge-gold">Captain</span>' : '') +
+          (isAdmin() ? '<span class="badge badge-purple">League Admin</span>' : '') + '</div></div>' +
+          (isAdmin() ? '<button class="btn-primary" style="width:100%;justify-content:center;padding:12px;margin-bottom:10px" onclick="closeModal(\'auth-modal\');openWeekModal()">+ Create New Matchweek</button>' : '') +
+          '<button class="btn-secondary" style="width:100%;justify-content:center;padding:12px;margin-bottom:10px" onclick="closeModal(\'auth-modal\');openSyncModal()">Check Live Sync Status</button>' +
           '<button class="btn-secondary" style="width:100%;justify-content:center;padding:12px" onclick="logoutScorer()">Log Out</button>';
       } else {
         title.textContent = 'Scorer Login';
@@ -1788,22 +1886,293 @@
       showToast('Signed out');
     };
 
-    /* ADD MATCHWEEK */
-    window.addMatchweek = function () {
-      const n = state.data.weeks.length + 1;
-      const id = 'w' + n + '_' + Date.now();
-      state.data.weeks.push({
-        id: id, label: 'Week ' + n, date: 'TBD', status: 'Upcoming',
-        matches: [
-          { id: id + 'm1', teeTime: '5:30 PM · Foursome 1', teamA: 'shl', playersA: ['cap-shl', 'p-shl-1'], teamB: 'adv', playersB: ['cap-adv', 'p-adv-1'], holes: {} },
-          { id: id + 'm2', teeTime: '5:40 PM · Foursome 2', teamA: 'adv', playersA: ['p-adv-2', 'p-adv-3'], teamB: 'gu6', playersB: ['cap-gu6', 'p-gu6-1'], holes: {} },
-          { id: id + 'm3', teeTime: '5:50 PM · Foursome 3', teamA: 'gu6', playersA: ['p-gu6-2', 'p-gu6-3'], teamB: 'shl', playersB: ['p-shl-2', 'p-shl-3'], holes: {} }
-        ]
+    /* ADMIN (rcox): CREATE & EDIT MATCHWEEK + MATCHES */
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function defaultPlayersForTeam(teamId, offset) {
+      const list = getTeamAllPlayers(teamId);
+      if (!list.length) return ['', ''];
+      const p1 = list[offset % list.length].id;
+      const p2 = list[(offset + 1) % list.length].id;
+      return [p1, p2];
+    }
+
+    window.openWeekModal = function (editWeekId) {
+      if (!isAdmin()) { showToast('Only rcox can manage matchweeks'); return; }
+      state.confirmDeleteWeekId = null;
+
+      if (editWeekId) {
+        const existing = state.data.weeks.find(function (w) { return w.id === editWeekId; });
+        if (!existing) return;
+        state.weekModalDraft = {
+          isEdit: true,
+          id: existing.id,
+          label: existing.label,
+          date: existing.date,
+          status: existing.status,
+          matches: existing.matches.map(function (m) {
+            return {
+              id: m.id,
+              teeTime: m.teeTime,
+              teamA: m.teamA,
+              playersA: [m.playersA[0] || '', m.playersA[1] || ''],
+              teamB: m.teamB,
+              playersB: [m.playersB[0] || '', m.playersB[1] || ''],
+              holes: m.holes || {}
+            };
+          })
+        };
+      } else {
+        const n = state.data.weeks.length + 1;
+        const ts = Date.now();
+        const wid = 'w' + n + '_' + ts;
+        state.weekModalDraft = {
+          isEdit: false,
+          id: wid,
+          label: 'Week ' + n,
+          date: '',
+          status: 'Upcoming',
+          matches: [
+            { id: wid + 'm1', teeTime: '5:30 PM · Foursome 1', teamA: 'shl', playersA: defaultPlayersForTeam('shl', 0), teamB: 'adv', playersB: defaultPlayersForTeam('adv', 0), holes: {} },
+            { id: wid + 'm2', teeTime: '5:40 PM · Foursome 2', teamA: 'adv', playersA: defaultPlayersForTeam('adv', 2), teamB: 'gu6', playersB: defaultPlayersForTeam('gu6', 0), holes: {} },
+            { id: wid + 'm3', teeTime: '5:50 PM · Foursome 3', teamA: 'gu6', playersA: defaultPlayersForTeam('gu6', 2), teamB: 'shl', playersB: defaultPlayersForTeam('shl', 2), holes: {} }
+          ]
+        };
+      }
+      renderWeekModal();
+      document.getElementById('week-modal').classList.add('open');
+    };
+
+    window.updateWeekDraftField = function (field, val) {
+      if (!state.weekModalDraft) return;
+      state.weekModalDraft[field] = val;
+    };
+
+    window.updateWeekMatchField = function (idx, field, val) {
+      if (!state.weekModalDraft || !state.weekModalDraft.matches[idx]) return;
+      const m = state.weekModalDraft.matches[idx];
+      if (field === 'teeTime') {
+        m.teeTime = val;
+        return;
+      }
+      if (field === 'teamA') {
+        m.teamA = val;
+        m.playersA = defaultPlayersForTeam(val, 0);
+        renderWeekModal();
+        return;
+      }
+      if (field === 'teamB') {
+        m.teamB = val;
+        m.playersB = defaultPlayersForTeam(val, 0);
+        renderWeekModal();
+        return;
+      }
+      if (field === 'pA1') m.playersA[0] = val;
+      else if (field === 'pA2') m.playersA[1] = val;
+      else if (field === 'pB1') m.playersB[0] = val;
+      else if (field === 'pB2') m.playersB[1] = val;
+    };
+
+    window.addWeekDraftMatch = function () {
+      if (!state.weekModalDraft) return;
+      const idx = state.weekModalDraft.matches.length + 1;
+      const pairs = [['shl', 'adv'], ['adv', 'gu6'], ['gu6', 'shl']];
+      const pair = pairs[(idx - 1) % pairs.length];
+      state.weekModalDraft.matches.push({
+        id: state.weekModalDraft.id + 'm' + idx + '_' + Date.now(),
+        teeTime: '6:00 PM · Foursome ' + idx,
+        teamA: pair[0],
+        playersA: defaultPlayersForTeam(pair[0], 0),
+        teamB: pair[1],
+        playersB: defaultPlayersForTeam(pair[1], 0),
+        holes: {}
       });
-      state.selectedWeekId = id;
+      renderWeekModal();
+    };
+
+    window.removeWeekDraftMatch = function (idx) {
+      if (!state.weekModalDraft || state.weekModalDraft.matches.length <= 1) return;
+      state.weekModalDraft.matches.splice(idx, 1);
+      renderWeekModal();
+    };
+
+    window.saveWeekModal = function (e) {
+      e.preventDefault();
+      if (!isAdmin() || !state.weekModalDraft) return;
+      const d = state.weekModalDraft;
+      const label = (d.label || '').trim() || ('Week ' + (state.data.weeks.length + 1));
+      const date = (d.date || '').trim() || 'TBD';
+      const status = d.status || 'Upcoming';
+
+      const cleanMatches = d.matches.map(function (m, i) {
+        return {
+          id: m.id || (d.id + 'm' + (i + 1)),
+          teeTime: (m.teeTime || '').trim() || ('Foursome ' + (i + 1)),
+          teamA: m.teamA,
+          playersA: [m.playersA[0], m.playersA[1]],
+          teamB: m.teamB,
+          playersB: [m.playersB[0], m.playersB[1]],
+          holes: m.holes || {}
+        };
+      });
+
+      if (d.isEdit) {
+        const idx = state.data.weeks.findIndex(function (w) { return w.id === d.id; });
+        if (idx !== -1) {
+          state.data.weeks[idx] = { id: d.id, label: label, date: date, status: status, matches: cleanMatches };
+        }
+        showToast('Updated ' + label);
+      } else {
+        state.data.weeks.push({ id: d.id, label: label, date: date, status: status, matches: cleanMatches });
+        state.selectedWeekId = d.id;
+        showToast('Created ' + label + ' with ' + cleanMatches.length + ' matches');
+      }
+
       persistData();
+      closeModal('week-modal');
       renderApp();
-      showToast('Added Week ' + n);
+    };
+
+    window.requestDeleteWeek = function (weekId) {
+      if (!isAdmin()) return;
+      if (state.data.weeks.length <= 1) { showToast('Cannot delete the only matchweek'); return; }
+      if (state.confirmDeleteWeekId !== weekId) {
+        state.confirmDeleteWeekId = weekId;
+        renderWeekModal();
+        return;
+      }
+      state.data.weeks = state.data.weeks.filter(function (w) { return w.id !== weekId; });
+      if (state.selectedWeekId === weekId && state.data.weeks.length) {
+        state.selectedWeekId = state.data.weeks[state.data.weeks.length - 1].id;
+      }
+      persistData();
+      closeModal('week-modal');
+      renderApp();
+      showToast('Matchweek deleted');
+    };
+
+    function renderWeekModal() {
+      const d = state.weekModalDraft;
+      if (!d) return;
+      document.getElementById('week-modal-title').textContent = d.isEdit ? ('Edit ' + d.label) : 'Create Matchweek & Matches';
+      document.getElementById('week-modal-sub').textContent = d.isEdit ? 'Update week info, tee times, or foursome matchups' : 'Set up a new week and assign all foursome pairings';
+
+      const teamOpts = function (selectedId) {
+        return state.data.teams.map(function (t) {
+          return '<option value="' + t.id + '" ' + (t.id === selectedId ? 'selected' : '') + '>' + t.name + ' (' + t.short + ')</option>';
+        }).join('');
+      };
+      const playerOpts = function (teamId, selectedId) {
+        return getTeamAllPlayers(teamId).map(function (p) {
+          return '<option value="' + p.id + '" ' + (p.id === selectedId ? 'selected' : '') + '>' + p.name + (p.isCaptain ? ' (C)' : ' [' + p.draftRound + '-' + p.draftPick + ']') + '</option>';
+        }).join('');
+      };
+
+      const matchesHtml = d.matches.map(function (m, idx) {
+        const tA = getTeam(m.teamA), tB = getTeam(m.teamB);
+        return '<div class="week-match-editor">' +
+          '<div class="week-match-editor-head">' +
+            '<span style="font-size:12px;font-weight:800;color:var(--emerald)">Match ' + (idx + 1) + '</span>' +
+            (d.matches.length > 1 ? '<button type="button" class="btn-danger" onclick="removeWeekDraftMatch(' + idx + ')">Remove</button>' : '') +
+          '</div>' +
+          '<div class="form-group" style="margin-bottom:8px"><label class="form-label">Tee Time / Label</label>' +
+            '<input class="form-input" style="padding:8px 11px;font-size:13px" value="' + escapeHtml(m.teeTime) + '" oninput="updateWeekMatchField(' + idx + ',\'teeTime\',this.value)" placeholder="e.g. 5:30 PM · Foursome 1" required />' +
+          '</div>' +
+          '<div class="week-pair-grid">' +
+            '<div class="week-team-box" style="border-top:3px solid ' + tA.solidColor + '">' +
+              '<select class="form-input" style="padding:8px 10px;font-size:12px;font-weight:800" onchange="updateWeekMatchField(' + idx + ',\'teamA\',this.value)">' + teamOpts(m.teamA) + '</select>' +
+              '<select class="form-input" style="padding:7px 9px;font-size:12px" onchange="updateWeekMatchField(' + idx + ',\'pA1\',this.value)">' + playerOpts(m.teamA, m.playersA[0]) + '</select>' +
+              '<select class="form-input" style="padding:7px 9px;font-size:12px" onchange="updateWeekMatchField(' + idx + ',\'pA2\',this.value)">' + playerOpts(m.teamA, m.playersA[1]) + '</select>' +
+            '</div>' +
+            '<div class="week-team-box" style="border-top:3px solid ' + tB.solidColor + '">' +
+              '<select class="form-input" style="padding:8px 10px;font-size:12px;font-weight:800" onchange="updateWeekMatchField(' + idx + ',\'teamB\',this.value)">' + teamOpts(m.teamB) + '</select>' +
+              '<select class="form-input" style="padding:7px 9px;font-size:12px" onchange="updateWeekMatchField(' + idx + ',\'pB1\',this.value)">' + playerOpts(m.teamB, m.playersB[0]) + '</select>' +
+              '<select class="form-input" style="padding:7px 9px;font-size:12px" onchange="updateWeekMatchField(' + idx + ',\'pB2\',this.value)">' + playerOpts(m.teamB, m.playersB[1]) + '</select>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      document.getElementById('week-modal-body').innerHTML =
+        '<form onsubmit="saveWeekModal(event)">' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">' +
+            '<div class="form-group" style="margin-bottom:0"><label class="form-label">Week Label</label><input class="form-input" style="padding:9px 11px;font-size:13px" value="' + escapeHtml(d.label) + '" oninput="updateWeekDraftField(\'label\',this.value)" placeholder="Week 4" required /></div>' +
+            '<div class="form-group" style="margin-bottom:0"><label class="form-label">Date</label><input class="form-input" style="padding:9px 11px;font-size:13px" value="' + escapeHtml(d.date) + '" oninput="updateWeekDraftField(\'date\',this.value)" placeholder="e.g. Jan 9" required /></div>' +
+            '<div class="form-group" style="margin-bottom:0"><label class="form-label">Status</label><select class="form-input" style="padding:9px 11px;font-size:13px" onchange="updateWeekDraftField(\'status\',this.value)">' +
+              '<option value="Upcoming" ' + (d.status === 'Upcoming' ? 'selected' : '') + '>Upcoming</option>' +
+              '<option value="Live" ' + (d.status === 'Live' ? 'selected' : '') + '>Live</option>' +
+              '<option value="Final" ' + (d.status === 'Final' ? 'selected' : '') + '>Final</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">' +
+            '<div style="font-size:12px;font-weight:800;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em">Foursome Matches (' + d.matches.length + ')</div>' +
+            '<button type="button" class="btn-secondary" style="padding:6px 10px;font-size:11px" onclick="addWeekDraftMatch()">+ Add Match</button>' +
+          '</div>' +
+          matchesHtml +
+          '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
+            (d.isEdit && state.data.weeks.length > 1
+              ? '<button type="button" class="btn-danger" style="padding:11px 14px;font-size:12px" onclick="requestDeleteWeek(\'' + d.id + '\')">' + (state.confirmDeleteWeekId === d.id ? 'Tap Again to Delete' : 'Delete Week') + '</button>'
+              : '') +
+            '<button type="submit" class="btn-primary" style="flex:1;justify-content:center;padding:12px;font-size:13px">' + (d.isEdit ? 'Save Matchweek Changes' : 'Create Matchweek') + '</button>' +
+          '</div>' +
+        '</form>';
+    }
+
+    /* LIVE SYNC STATUS MODAL */
+    window.openSyncModal = function () {
+      const body = document.getElementById('sync-modal-body');
+      let statusHtml = '';
+      if (state.syncStatus === 'cloud') {
+        statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--emerald-soft);border:1px solid var(--emerald);margin-bottom:14px">' +
+          '<div style="font-size:14px;font-weight:800;color:var(--emerald)">✓ Connected to Real-Time Cloud Sync</div>' +
+          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">Every score, pairing, and matchweek update pushes instantly to all connected phones without refreshing.</div>' +
+        '</div>' +
+        '<button class="btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="forcePushSync()">Push Current State Now</button>';
+      } else {
+        const errLine = state.syncError
+          ? '<div class="auth-error show" style="margin-top:10px;margin-bottom:0">Error: ' + escapeHtml(state.syncError) + '</div>'
+          : '';
+        statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--gold-soft);border:1px solid var(--gold);margin-bottom:14px">' +
+          '<div style="font-size:14px;font-weight:800;color:var(--gold)">Local Mode Only (Not Syncing Across Phones)</div>' +
+          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">GitHub Pages is static hosting, so scores stay on this device until your free Firebase project keys are pasted into <code>GITHUB_PAGES_FIREBASE_CONFIG</code> at the bottom of <code>index.html</code>.</div>' +
+          errLine +
+        '</div>' +
+        '<div style="font-size:12px;font-weight:800;margin-bottom:6px">3-Step Free Setup for GitHub Pages:</div>' +
+        '<ol style="padding-left:18px;font-size:12px;color:var(--text-secondary);display:flex;flex-direction:column;gap:5px;margin-bottom:12px">' +
+          '<li>Create a free project at <strong>console.firebase.google.com</strong>, enable <strong>Firestore Database</strong> and <strong>Authentication → Anonymous</strong>.</li>' +
+          '<li>In Project Settings → Web App, copy your <code>firebaseConfig</code> values into <code>GITHUB_PAGES_FIREBASE_CONFIG</code> near the bottom of <code>index.html</code> and push to GitHub.</li>' +
+          '<li>Set Firestore Rules so authenticated users can read/write <code>/artifacts/shilaif-cup/public/data/{document=**}</code>.</li>' +
+        '</ol>' +
+        '<div class="code-box" id="sync-rules-snippet">rules_version = \'2\';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /artifacts/{appId}/public/data/{document=**} {\n      allow read, write: if request.auth != null;\n    }\n  }\n}</div>' +
+        '<div style="display:flex;gap:8px;margin-top:12px">' +
+          '<button class="btn-secondary" style="flex:1;justify-content:center" onclick="copySyncRules()">Copy Firestore Rules</button>' +
+          '<button class="btn-secondary" onclick="closeModal(\'sync-modal\')">Close</button>' +
+        '</div>';
+      }
+      body.innerHTML = statusHtml;
+      document.getElementById('sync-modal').classList.add('open');
+    };
+
+    window.copySyncRules = function () {
+      const el = document.getElementById('sync-rules-snippet');
+      if (!el) return;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = el.textContent;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Firestore rules copied');
+      } catch (e) { showToast('Copy failed'); }
+    };
+
+    window.forcePushSync = function () {
+      persistData();
+      showToast('Synced to cloud');
+      closeModal('sync-modal');
     };
 
     /* 1-2 TAP SCORE ENTRY MODAL */
@@ -2043,22 +2412,81 @@
     });
 
     function persistData() {
+      const now = Date.now();
+      state.lastUpdatedAt = now;
       safeSet(STORAGE_KEY, JSON.stringify(state.data));
-      try { if (bc) bc.postMessage({ type: 'league_update', payload: state.data }); } catch (e) {}
-      if (window.LeagueSync && typeof window.LeagueSync.save === 'function') window.LeagueSync.save(state.data);
+      try { if (bc) bc.postMessage({ type: 'league_update', payload: state.data, updatedAt: now }); } catch (e) {}
+      if (window.LeagueSync && typeof window.LeagueSync.save === 'function') {
+        state.syncSaving = true;
+        renderApp();
+        window.LeagueSync.save(state.data, now, state.syncClientId).then(function (ok) {
+          state.syncSaving = false;
+          if (!ok && state.syncStatus === 'error') showToast('Cloud sync failed — tap Sync Err');
+          renderApp();
+        });
+      }
     }
 
-    window.__onCloudLeagueUpdate = function (remote) {
-      if (remote) {
-        state.data = normalizeData(remote); state.syncStatus = 'cloud';
-        safeSet(STORAGE_KEY, JSON.stringify(state.data)); renderApp();
-      }
+    window.__onCloudLeagueUpdate = function (remote, meta) {
+      if (!remote) return;
+      const remoteTs = (meta && meta.updatedAt) ? meta.updatedAt : 0;
+      const isSelfEcho = meta && meta.updatedBy === state.syncClientId;
+      state.syncStatus = 'cloud';
+      state.syncError = null;
+      if (isSelfEcho) { renderApp(); return; }
+      if (remoteTs && remoteTs < state.lastUpdatedAt) { renderApp(); return; }
+      if (remoteTs) state.lastUpdatedAt = remoteTs;
+      state.data = normalizeData(remote);
+      safeSet(STORAGE_KEY, JSON.stringify(state.data));
+      renderApp();
+      if (state.scoreModal) renderScoreModal();
+      showToast('Live scores updated');
     };
+
+    window.__onCloudSyncStatus = function (status, errMsg) {
+      state.syncStatus = status;
+      state.syncError = errMsg || null;
+      renderApp();
+    };
+
     window.__getLeagueState = function () { return state.data; };
+    window.__getSyncMeta = function () { return { updatedAt: state.lastUpdatedAt || Date.now(), clientId: state.syncClientId }; };
+
+    /* MOBILE SCROLL-TO-HIDE HEADER */
+    function setupMobileHeaderScroll() {
+      let lastY = window.scrollY || 0;
+      let ticking = false;
+      window.addEventListener('scroll', function () {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+          ticking = false;
+          const hdr = document.querySelector('.app-header');
+          if (!hdr) return;
+          const curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+          if (window.innerWidth > 768 || curY <= 24) {
+            hdr.classList.remove('header-hidden');
+            lastY = curY;
+            return;
+          }
+          const delta = curY - lastY;
+          if (Math.abs(delta) < 6) return;
+          if (delta > 0 && curY > 64) {
+            hdr.classList.add('header-hidden');
+          } else if (delta < 0) {
+            hdr.classList.remove('header-hidden');
+          }
+          lastY = curY;
+        });
+      }, { passive: true });
+    }
 
     /* SAFE INITIAL RENDER */
     function bootApp() {
-      try { renderApp(); } catch (err) {
+      try {
+        renderApp();
+        setupMobileHeaderScroll();
+      } catch (err) {
         const r = document.getElementById('app-root');
         if (r) r.innerHTML = '<div class="card card-pad">Unable to render app. Please refresh.</div>';
       }
@@ -2071,17 +2499,42 @@
   })();
   </script>
 
-  <!-- ISOLATED NON-BLOCKING FIREBASE SYNC (OPTIONAL CLOUD SYNC) -->
+  <!-- ISOLATED NON-BLOCKING FIREBASE REAL-TIME SYNC -->
   <script type="module">
+    /* =========================================================================
+       GITHUB PAGES LIVE SYNC CONFIGURATION:
+       To enable instant multi-device live score sync on GitHub Pages, paste
+       your free Firebase Web App config values below and push to GitHub.
+       ========================================================================= */
+    const GITHUB_PAGES_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
     (async function initCloudSync() {
       try {
-        if (typeof window.__firebase_config === 'undefined' || !window.__firebase_config) return;
-        const cfg = typeof window.__firebase_config === 'string'
-          ? JSON.parse(window.__firebase_config)
-          : window.__firebase_config;
-        if (!cfg || !cfg.apiKey || !cfg.projectId) return;
+        let cfg = null;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        } else if (typeof window.__firebase_config !== 'undefined' && window.__firebase_config) {
+          cfg = typeof window.__firebase_config === 'string' ? JSON.parse(window.__firebase_config) : window.__firebase_config;
+        } else if (GITHUB_PAGES_FIREBASE_CONFIG.apiKey && GITHUB_PAGES_FIREBASE_CONFIG.projectId) {
+          cfg = GITHUB_PAGES_FIREBASE_CONFIG;
+        }
 
-        const appId = typeof window.__app_id !== 'undefined' ? window.__app_id : 'shilaif-cup';
+        if (!cfg || !cfg.apiKey || !cfg.projectId) {
+          if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('local', null);
+          return;
+        }
+
+        const appId = typeof __app_id !== 'undefined'
+          ? __app_id
+          : (typeof window.__app_id !== 'undefined' ? window.__app_id : 'shilaif-cup');
+
         const mods = await Promise.all([
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
@@ -2099,35 +2552,80 @@
         const app = initializeApp(cfg);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        if (typeof window.__initial_auth_token !== 'undefined' && window.__initial_auth_token) {
-          await signInWithCustomToken(auth, window.__initial_auth_token);
+
+        const initialToken = typeof __initial_auth_token !== 'undefined'
+          ? __initial_auth_token
+          : (typeof window.__initial_auth_token !== 'undefined' ? window.__initial_auth_token : null);
+
+        if (initialToken) {
+          await signInWithCustomToken(auth, initialToken);
         } else {
           await signInAnonymously(auth);
         }
-        if (auth.currentUser) {
-          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'league_state', 'main');
-          window.LeagueSync = {
-            save: async function (data) {
-              try {
-                if (auth.currentUser) {
-                  await setDoc(ref, { payload: JSON.stringify(data), updatedAt: Date.now() }, { merge: true });
-                }
-              } catch (e) {}
-            }
-          };
-          onSnapshot(ref, function (snap) {
-            if (snap.exists() && snap.data().payload) {
-              try {
-                if (window.__onCloudLeagueUpdate) {
-                  window.__onCloudLeagueUpdate(JSON.parse(snap.data().payload));
-                }
-              } catch (e) {}
-            } else if (window.LeagueSync && window.__getLeagueState) {
-              window.LeagueSync.save(window.__getLeagueState());
-            }
-          }, function () {});
+
+        if (!auth.currentUser) {
+          if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', 'Anonymous authentication failed');
+          return;
         }
-      } catch (e) {}
+
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'league_state', 'main');
+        let pendingSave = null;
+
+        async function writeLeagueDoc(data, updatedAt, clientId) {
+          if (!auth.currentUser) return false;
+          try {
+            await setDoc(ref, {
+              payload: JSON.stringify(data),
+              updatedAt: updatedAt || Date.now(),
+              updatedBy: clientId || 'unknown'
+            }, { merge: true });
+            if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null);
+            return true;
+          } catch (err) {
+            if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', err && err.message ? err.message : 'Write denied');
+            return false;
+          }
+        }
+
+        window.LeagueSync = {
+          save: function (data, updatedAt, clientId) {
+            pendingSave = { data: data, updatedAt: updatedAt, clientId: clientId };
+            return writeLeagueDoc(data, updatedAt, clientId);
+          }
+        };
+
+        if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null);
+
+        onSnapshot(ref, function (snap) {
+          if (snap.exists() && snap.data().payload) {
+            try {
+              const docData = snap.data();
+              if (window.__onCloudLeagueUpdate) {
+                window.__onCloudLeagueUpdate(JSON.parse(docData.payload), {
+                  updatedAt: docData.updatedAt || 0,
+                  updatedBy: docData.updatedBy || ''
+                });
+              }
+            } catch (e) {}
+          } else if (window.__getLeagueState) {
+            const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
+            writeLeagueDoc(window.__getLeagueState(), meta.updatedAt, meta.clientId);
+          }
+        }, function (err) {
+          if (window.__onCloudSyncStatus) {
+            window.__onCloudSyncStatus('error', err && err.message ? err.message : 'Realtime listener error');
+          }
+        });
+
+        if (pendingSave) {
+          writeLeagueDoc(pendingSave.data, pendingSave.updatedAt, pendingSave.clientId);
+          pendingSave = null;
+        }
+      } catch (err) {
+        if (window.__onCloudSyncStatus) {
+          window.__onCloudSyncStatus('error', err && err.message ? err.message : 'Sync initialization failed');
+        }
+      }
     })();
   </script>
 </body>
