@@ -461,6 +461,12 @@
       font-size: 10px; font-weight: 800; background: var(--pill-bg);
       color: var(--text-secondary); border: 1px solid var(--border);
     }
+    .drive-initials {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 24px; height: 20px; padding: 0 5px; border-radius: 6px;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.02em;
+      border: 1px solid var(--border);
+    }
     .scored-by-bar {
       margin-top: 10px; padding: 10px 12px; border-radius: 12px;
       background: var(--surface); border: 1px solid var(--border);
@@ -601,6 +607,33 @@
     }
     .score-tap-btn:active { transform: scale(0.93); }
     .score-tap-btn.selected { background: var(--emerald-solid); color: #ffffff; border-color: var(--emerald-solid); }
+    .drive-picker-wrap {
+      display: flex; align-items: center; gap: 8px; margin-top: 9px;
+      padding-top: 9px; border-top: 1px solid var(--border);
+    }
+    .drive-picker-lbl {
+      font-size: 10px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; flex-shrink: 0;
+    }
+    .drive-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; min-width: 0; }
+    .drive-tap-btn {
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+      border-radius: 11px; background: var(--card); border: 1px solid var(--border-strong);
+      color: var(--text); font-size: 12px; font-weight: 700; min-width: 0;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+    .drive-tap-btn:active { transform: scale(0.95); }
+    .drive-tap-init {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 24px; height: 22px; padding: 0 4px; border-radius: 7px;
+      font-size: 10px; font-weight: 800; flex-shrink: 0;
+    }
+    .drive-tap-name {
+      flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .drive-tap-cnt {
+      font-size: 10px; font-weight: 800; opacity: 0.72; flex-shrink: 0;
+    }
     .quick-win-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
     .quick-win-btn {
       padding: 11px 6px; border-radius: 13px; font-size: 12px; font-weight: 800;
@@ -1225,13 +1258,13 @@
                 teamA: 'shl', playersA: ['cap-shl', 'p-shl-2'],
                 teamB: 'adv', playersB: ['cap-adv', 'p-adv-2'],
                 holes: {
-                  1: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird' },
-                  2: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Dana Kinnaird' },
-                  3: { scoreA: 3, scoreB: 2, winner: 'B', scoredBy: 'Dana Kinnaird' },
-                  4: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird' },
-                  5: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Dana Kinnaird' },
-                  6: { scoreA: 2, scoreB: 3, winner: 'A', scoredBy: 'Dana Kinnaird' },
-                  7: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird' }
+                  1: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird', driveA: 'cap-shl', driveB: 'cap-adv' },
+                  2: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Dana Kinnaird', driveA: 'p-shl-2', driveB: 'p-adv-2' },
+                  3: { scoreA: 3, scoreB: 2, winner: 'B', scoredBy: 'Dana Kinnaird', driveA: 'cap-shl', driveB: 'cap-adv' },
+                  4: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird', driveA: 'p-shl-2', driveB: 'p-adv-2' },
+                  5: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Dana Kinnaird', driveA: 'cap-shl', driveB: 'cap-adv' },
+                  6: { scoreA: 2, scoreB: 3, winner: 'A', scoredBy: 'Dana Kinnaird', driveA: 'p-shl-2', driveB: 'cap-adv' },
+                  7: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird', driveA: 'cap-shl', driveB: 'p-adv-2' }
                 }
               },
               {
@@ -1239,15 +1272,15 @@
                 teamA: 'adv', playersA: ['p-adv-1', 'p-adv-3'],
                 teamB: 'gu6', playersB: ['cap-gu6', 'p-gu6-3'],
                 holes: {
-                  1: { scoreA: 5, scoreB: 5, winner: 'T', scoredBy: 'Darcy Redpath' },
-                  2: { scoreA: 3, scoreB: 4, winner: 'A', scoredBy: 'Darcy Redpath' },
-                  3: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Darcy Redpath' },
-                  4: { scoreA: 5, scoreB: 4, winner: 'B', scoredBy: 'Darcy Redpath' },
-                  5: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Carl Granberg' },
-                  6: { scoreA: 3, scoreB: 2, winner: 'B', scoredBy: 'Carl Granberg' },
-                  7: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Carl Granberg' },
-                  8: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Carl Granberg' },
-                  9: { scoreA: 5, scoreB: 5, winner: 'T', scoredBy: 'Carl Granberg' }
+                  1: { scoreA: 5, scoreB: 5, winner: 'T', scoredBy: 'Darcy Redpath', driveA: 'p-adv-1', driveB: 'cap-gu6' },
+                  2: { scoreA: 3, scoreB: 4, winner: 'A', scoredBy: 'Darcy Redpath', driveA: 'p-adv-1', driveB: 'p-gu6-3' },
+                  3: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Darcy Redpath', driveA: 'p-adv-3', driveB: 'cap-gu6' },
+                  4: { scoreA: 5, scoreB: 4, winner: 'B', scoredBy: 'Darcy Redpath', driveA: 'p-adv-1', driveB: 'p-gu6-3' },
+                  5: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Carl Granberg', driveA: 'p-adv-3', driveB: 'cap-gu6' },
+                  6: { scoreA: 3, scoreB: 2, winner: 'B', scoredBy: 'Carl Granberg', driveA: 'p-adv-3', driveB: 'p-gu6-3' },
+                  7: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Carl Granberg', driveA: 'p-adv-1', driveB: 'cap-gu6' },
+                  8: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Carl Granberg', driveA: 'p-adv-1', driveB: 'p-gu6-3' },
+                  9: { scoreA: 5, scoreB: 5, winner: 'T', scoredBy: 'Carl Granberg', driveA: 'p-adv-3', driveB: 'cap-gu6' }
                 }
               },
               {
@@ -1255,14 +1288,55 @@
                 teamA: 'gu6', playersA: ['p-gu6-1', 'p-gu6-2'],
                 teamB: 'shl', playersB: ['p-shl-1', 'p-shl-3'],
                 holes: {
-                  1: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Andrew Kivari' },
-                  2: { scoreA: 3, scoreB: 4, winner: 'A', scoredBy: 'Andrew Kivari' },
-                  3: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Andrew Kivari' },
-                  4: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Andrew Kivari' },
-                  5: { scoreA: 5, scoreB: 4, winner: 'B', scoredBy: 'Andrew Kivari' },
-                  6: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Andrew Kivari' },
-                  7: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Andrew Kivari' },
-                  8: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Andrew Kivari' }
+                  1: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-1', driveB: 'p-shl-1' },
+                  2: { scoreA: 3, scoreB: 4, winner: 'A', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-2', driveB: 'p-shl-3' },
+                  3: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-1', driveB: 'p-shl-1' },
+                  4: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-2', driveB: 'p-shl-3' },
+                  5: { scoreA: 5, scoreB: 4, winner: 'B', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-1', driveB: 'p-shl-1' },
+                  6: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-2', driveB: 'p-shl-3' },
+                  7: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-1', driveB: 'p-shl-1' },
+                  8: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Andrew Kivari', driveA: 'p-gu6-2', driveB: 'p-shl-1' }
+                }
+              }
+            ]
+          },
+          {
+            id: 'w2', label: 'Week 2', date: 'Nov 28', status: 'Live',
+            matches: [
+              {
+                id: 'w2m1', teeTime: '5:30 PM · Foursome 1',
+                teamA: 'shl', playersA: ['cap-shl', 'p-shl-1'],
+                teamB: 'adv', playersB: ['p-adv-1', 'p-adv-4'],
+                holes: {
+                  1: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Ryan Cox', driveA: 'p-shl-1', driveB: 'p-adv-1' },
+                  2: { scoreA: 4, scoreB: 3, winner: 'B', scoredBy: 'Ryan Cox', driveA: 'cap-shl', driveB: 'p-adv-4' },
+                  3: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Ryan Cox', driveA: 'p-shl-1', driveB: 'p-adv-1' },
+                  4: { scoreA: 4, scoreB: 5, winner: 'A', scoredBy: 'Dana Kinnaird', driveA: 'cap-shl', driveB: 'p-adv-1' },
+                  5: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Dana Kinnaird', driveA: 'p-shl-1', driveB: 'p-adv-4' },
+                  6: { scoreA: 2, scoreB: 3, winner: 'A', scoredBy: 'Dana Kinnaird', driveA: 'cap-shl', driveB: 'p-adv-1' }
+                }
+              },
+              {
+                id: 'w2m2', teeTime: '5:40 PM · Foursome 2',
+                teamA: 'adv', playersA: ['cap-adv', 'p-adv-3'],
+                teamB: 'gu6', playersB: ['cap-gu6', 'p-gu6-4'],
+                holes: {
+                  1: { scoreA: 5, scoreB: 4, winner: 'B', scoredBy: 'Darcy Redpath', driveA: 'cap-adv', driveB: 'cap-gu6' },
+                  2: { scoreA: 3, scoreB: 4, winner: 'A', scoredBy: 'Darcy Redpath', driveA: 'p-adv-3', driveB: 'p-gu6-4' },
+                  3: { scoreA: 3, scoreB: 3, winner: 'T', scoredBy: 'Darcy Redpath', driveA: 'cap-adv', driveB: 'cap-gu6' },
+                  4: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Darcy Redpath', driveA: 'p-adv-3', driveB: 'p-gu6-4' },
+                  5: { scoreA: 5, scoreB: 4, winner: 'B', scoredBy: 'Darcy Redpath', driveA: 'cap-adv', driveB: 'cap-gu6' }
+                }
+              },
+              {
+                id: 'w2m3', teeTime: '5:50 PM · Foursome 3',
+                teamA: 'gu6', playersA: ['p-gu6-2', 'p-gu6-3'],
+                teamB: 'shl', playersB: ['p-shl-2', 'p-shl-4'],
+                holes: {
+                  1: { scoreA: 5, scoreB: 5, winner: 'T', scoredBy: 'Kristian Johnstone', driveA: 'p-gu6-2', driveB: 'p-shl-2' },
+                  2: { scoreA: 4, scoreB: 3, winner: 'B', scoredBy: 'Kristian Johnstone', driveA: 'p-gu6-3', driveB: 'p-shl-4' },
+                  3: { scoreA: 2, scoreB: 3, winner: 'A', scoredBy: 'Kristian Johnstone', driveA: 'p-gu6-2', driveB: 'p-shl-2' },
+                  4: { scoreA: 4, scoreB: 4, winner: 'T', scoredBy: 'Adam Campeau', driveA: 'p-gu6-3', driveB: 'p-shl-4' }
                 }
               }
             ]
@@ -1660,9 +1734,16 @@
       let scHtml = '';
       if (expanded) {
         let diff = 0;
-        const stCells = [], scCells = [], scorers = [], scMap = {};
+        const stCells = [], scCells = [], driveACells = [], driveBCells = [], scorers = [], scMap = {};
+        const formatDriveCell = function (pid, team, holeNum) {
+          if (!pid) return '<span style="color:var(--muted)">–</span>';
+          const pl = getPlayerById(pid);
+          return '<span class="drive-initials" style="background:' + team.tintColor + ';color:' + team.color + '" title="Hole ' + holeNum + ' ' + team.short + ' Drive: ' + escapeHtml(pl.name) + '">' + getInitials(pl.name) + '</span>';
+        };
         for (let h = 1; h <= 9; h++) {
           const rec = (m.holes || {})[h];
+          driveACells.push(formatDriveCell(rec && rec.driveA, teamA, h));
+          driveBCells.push(formatDriveCell(rec && rec.driveB, teamB, h));
           if (!rec || !rec.winner) {
             stCells.push('<span style="color:var(--muted)">–</span>');
             scCells.push('<span style="color:var(--muted)">–</span>');
@@ -1681,7 +1762,7 @@
             }
           }
         }
-        let scoredFooter = '<div class="scored-by-bar"><div><strong>Scored by:</strong> ';
+        let scoredFooter = '<div class="scored-by-bar"><div><strong>Scored By:</strong> ';
         if (scorers.length === 0) {
           scoredFooter += '<span style="color:var(--muted)">No holes scored yet</span></div></div>';
         } else if (scorers.length === 1) {
@@ -1697,7 +1778,9 @@
           '<tr><th>Par</th>' + YAS_HOLES.map(function (h) { return '<th>' + h.par + '</th>'; }).join('') + '</tr>' +
           '</thead><tbody>' +
           '<tr><td style="color:' + teamA.color + '">' + teamA.name + '</td>' + YAS_HOLES.map(function (h) { return '<td>' + formatGolfScore(((m.holes || {})[h.hole] || {}).scoreA, h.par) + '</td>'; }).join('') + '</tr>' +
+          '<tr><td style="color:' + teamA.color + ';font-size:11px;opacity:0.88">' + teamA.short + ' Drive</td>' + driveACells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>' +
           '<tr><td style="color:' + teamB.color + '">' + teamB.name + '</td>' + YAS_HOLES.map(function (h) { return '<td>' + formatGolfScore(((m.holes || {})[h.hole] || {}).scoreB, h.par) + '</td>'; }).join('') + '</tr>' +
+          '<tr><td style="color:' + teamB.color + ';font-size:11px;opacity:0.88">' + teamB.short + ' Drive</td>' + driveBCells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>' +
           '<tr><td style="color:var(--muted)">Match</td>' + stCells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>' +
           '<tr><td style="color:var(--muted)">Scorer</td>' + scCells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>' +
           '</tbody></table>' + scoredFooter + '</div>';
@@ -2267,7 +2350,11 @@
       let start = 1;
       for (let h = 1; h <= 9; h++) { if (!m.holes || !m.holes[h] || !m.holes[h].winner) { start = h; break; } start = 9; }
       const ex = (m.holes || {})[start] || {};
-      state.scoreModal = { weekId: wid, matchId: mid, hole: start, tempA: ex.scoreA || null, tempB: ex.scoreB || null };
+      state.scoreModal = {
+        weekId: wid, matchId: mid, hole: start,
+        tempA: ex.scoreA || null, tempB: ex.scoreB || null,
+        tempDriveA: ex.driveA || null, tempDriveB: ex.driveB || null
+      };
       renderScoreModal();
       document.getElementById('score-modal').classList.add('open');
     };
@@ -2275,7 +2362,39 @@
     window.selectModalHole = function (h) {
       const m = findMatch(state.scoreModal.weekId, state.scoreModal.matchId); if (!m) return;
       const ex = (m.holes || {})[h] || {};
-      state.scoreModal.hole = h; state.scoreModal.tempA = ex.scoreA || null; state.scoreModal.tempB = ex.scoreB || null;
+      state.scoreModal.hole = h;
+      state.scoreModal.tempA = ex.scoreA || null;
+      state.scoreModal.tempB = ex.scoreB || null;
+      state.scoreModal.tempDriveA = ex.driveA || null;
+      state.scoreModal.tempDriveB = ex.driveB || null;
+      renderScoreModal();
+    };
+
+    window.tapTeamDrive = function (side, playerId) {
+      if (!state.scoreModal) return;
+      const m = findMatch(state.scoreModal.weekId, state.scoreModal.matchId); if (!m) return;
+      const curH = state.scoreModal.hole;
+      const key = side === 'A' ? 'tempDriveA' : 'tempDriveB';
+      const nextVal = state.scoreModal[key] === playerId ? null : playerId;
+      state.scoreModal[key] = nextVal;
+
+      if (!m.holes) m.holes = {};
+      const ex = m.holes[curH] || {};
+      const updated = {
+        scoreA: ex.scoreA !== undefined ? ex.scoreA : null,
+        scoreB: ex.scoreB !== undefined ? ex.scoreB : null,
+        winner: ex.winner || null,
+        scoredBy: ex.scoredBy || null,
+        driveA: side === 'A' ? nextVal : (ex.driveA || null),
+        driveB: side === 'B' ? nextVal : (ex.driveB || null)
+      };
+      if (!updated.winner && !updated.driveA && !updated.driveB) {
+        delete m.holes[curH];
+      } else {
+        m.holes[curH] = updated;
+      }
+      persistData();
+      renderApp();
       renderScoreModal();
     };
 
@@ -2296,6 +2415,7 @@
       const m = findMatch(state.scoreModal.weekId, state.scoreModal.matchId); if (!m || !m.holes) return;
       delete m.holes[state.scoreModal.hole];
       state.scoreModal.tempA = null; state.scoreModal.tempB = null;
+      state.scoreModal.tempDriveA = null; state.scoreModal.tempDriveB = null;
       persistData(); renderApp(); renderScoreModal();
       showToast('Cleared Hole ' + state.scoreModal.hole);
     };
@@ -2304,7 +2424,13 @@
       const m = findMatch(state.scoreModal.weekId, state.scoreModal.matchId); if (!m) return;
       if (!m.holes) m.holes = {};
       const curH = state.scoreModal.hole;
-      m.holes[curH] = { scoreA: scoreA, scoreB: scoreB, winner: winner, scoredBy: state.scorer ? state.scorer.name : null };
+      const ex = m.holes[curH] || {};
+      m.holes[curH] = {
+        scoreA: scoreA, scoreB: scoreB, winner: winner,
+        scoredBy: state.scorer ? state.scorer.name : null,
+        driveA: state.scoreModal.tempDriveA !== undefined ? state.scoreModal.tempDriveA : (ex.driveA || null),
+        driveB: state.scoreModal.tempDriveB !== undefined ? state.scoreModal.tempDriveB : (ex.driveB || null)
+      };
       const w = state.data.weeks.find(function (x) { return x.id === state.scoreModal.weekId; });
       if (w && w.status === 'Upcoming') w.status = 'Live';
       persistData(); renderApp(); renderScoreModal();
@@ -2327,21 +2453,44 @@
       document.getElementById('score-modal-sub').textContent = h + ' · ' + hInfo.name + ' · Par ' + hInfo.par + ' · ' + hInfo.yards + ' yds · SI ' + hInfo.si;
 
       let nav = '';
+      const driveCounts = {};
       for (let i = 1; i <= 9; i++) {
         const rec = (m.holes || {})[i];
+        if (rec && rec.driveA) driveCounts[rec.driveA] = (driveCounts[rec.driveA] || 0) + 1;
+        if (rec && rec.driveB) driveCounts[rec.driveB] = (driveCounts[rec.driveB] || 0) + 1;
         const st = rec && rec.winner === 'A' ? 'background:' + tA.solidColor + ';color:#fff;' : rec && rec.winner === 'B' ? 'background:' + tB.solidColor + ';color:#fff;' : rec && rec.winner === 'T' ? 'background:#64748b;color:#fff;' : '';
         nav += '<button class="hole-nav-pill tabular ' + (i === h ? 'current' : '') + '" style="' + st + '" onclick="selectModalHole(' + i + ')">' + i + '</button>';
       }
       const opts = [Math.max(1, hInfo.par - 2), Math.max(2, hInfo.par - 1), hInfo.par, hInfo.par + 1, hInfo.par + 2, hInfo.par + 3];
-      const pad = function (side, team, sel) {
+      const pad = function (side, team, players, sel, selDrive) {
+        const driveInit = selDrive ? getInitials(getPlayerById(selDrive).name) : null;
+        const statusParts = [];
+        if (sel) statusParts.push('Score: ' + sel);
+        if (driveInit) statusParts.push('Drive: ' + driveInit);
+        const driveBtns = (players || []).map(function (pid) {
+          const pl = getPlayerById(pid);
+          const init = getInitials(pl.name);
+          const firstName = (pl.name || '').trim().split(/\s+/)[0] || pl.name;
+          const cnt = driveCounts[pid] || 0;
+          const active = selDrive === pid;
+          return '<button type="button" class="drive-tap-btn ' + (active ? 'selected' : '') + '" style="' + (active ? 'background:' + team.solidColor + ';border-color:' + team.solidColor + ';color:#ffffff;' : '') + '" onclick="tapTeamDrive(\'' + side + '\',\'' + pid + '\')" title="' + escapeHtml(pl.name) + ' (' + cnt + ' drives used)">' +
+            '<span class="drive-tap-init" style="' + (active ? 'background:rgba(255,255,255,0.22);color:#ffffff;' : 'background:' + team.tintColor + ';color:' + team.color + ';') + '">' + init + '</span>' +
+            '<span class="drive-tap-name">' + escapeHtml(firstName) + '</span>' +
+            '<span class="drive-tap-cnt tabular">' + cnt + '</span>' +
+          '</button>';
+        }).join('');
+
         return '<div class="score-pad-card" style="border-left:4px solid ' + team.solidColor + '">' +
-          '<div style="display:flex;justify-content:space-between"><span style="font-size:13px;font-weight:800;color:' + team.color + '">' + team.name + '</span><span class="tabular" style="font-size:11px;color:var(--muted)">' + (sel ? 'Selected: ' + sel : 'Tap score') + '</span></div>' +
-          '<div class="score-pad-grid">' + opts.map(function (v) { return '<button class="score-tap-btn tabular ' + (sel === v ? 'selected' : '') + '" onclick="tapTeamScore(\'' + side + '\',' + v + ')">' + v + '</button>'; }).join('') + '</div></div>';
+          '<div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:13px;font-weight:800;color:' + team.color + '">' + team.name + '</span><span class="tabular" style="font-size:11px;color:var(--muted)">' + (statusParts.length ? statusParts.join(' · ') : 'Tap score') + '</span></div>' +
+          '<div class="score-pad-grid">' + opts.map(function (v) { return '<button class="score-tap-btn tabular ' + (sel === v ? 'selected' : '') + '" onclick="tapTeamScore(\'' + side + '\',' + v + ')">' + v + '</button>'; }).join('') + '</div>' +
+          '<div class="drive-picker-wrap"><span class="drive-picker-lbl">Drive Used</span><div class="drive-btn-grid">' + driveBtns + '</div></div>' +
+        '</div>';
       };
 
       document.getElementById('score-modal-body').innerHTML =
         '<div class="hole-nav-strip">' + nav + '</div>' +
-        pad('A', tA, state.scoreModal.tempA) + pad('B', tB, state.scoreModal.tempB) +
+        pad('A', tA, m.playersA, state.scoreModal.tempA, state.scoreModal.tempDriveA) +
+        pad('B', tB, m.playersB, state.scoreModal.tempB, state.scoreModal.tempDriveB) +
         '<div style="margin-top:10px"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase">Or 1-Tap Quick Winner / Conceded</div>' +
         '<div class="quick-win-grid"><button class="quick-win-btn" style="border-color:' + tA.color + ';color:' + tA.color + '" onclick="quickHoleWinner(\'A\')">' + tA.short + ' Won</button>' +
         '<button class="quick-win-btn" onclick="quickHoleWinner(\'T\')">Halved</button>' +
