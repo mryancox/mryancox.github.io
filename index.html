@@ -235,6 +235,7 @@
     }
     .sync-dot-wrap:active { opacity: 0.7; }
     .sync-dot-wrap.local { color: var(--gold); background: var(--gold-soft); }
+    .sync-dot-wrap.connecting { color: var(--blue); background: var(--blue-soft); }
     .sync-dot-wrap.error { color: var(--red); background: var(--red-soft); }
     .sync-dot {
       width: 6px; height: 6px; border-radius: 50%; background: currentColor;
@@ -640,7 +641,7 @@
           <div class="brand-title">Race to the Shilaif Cup</div>
           <div class="brand-sub">
             <span>Yas Acres · 9-Hole Match Play</span>
-            <button type="button" id="sync-badge" class="sync-dot-wrap local" onclick="openSyncModal()" title="View live sync status"><span class="sync-dot"></span>Local</button>
+            <button type="button" id="sync-badge" class="sync-dot-wrap connecting" onclick="openSyncModal()" title="View live sync status"><span class="sync-dot"></span>Connecting…</button>
           </div>
         </div>
       </div>
@@ -1339,9 +1340,12 @@
       weekModalDraft: null,
       confirmDeleteWeekId: null,
       autoAdvance: true,
-      syncStatus: 'local',
+      syncStatus: 'connecting',
+      syncProvider: '',
       syncError: null,
+      syncDiagnostics: null,
       syncSaving: false,
+      pendingCloudPush: false,
       syncClientId: 'c_' + Math.random().toString(36).slice(2, 10),
       lastUpdatedAt: 0
     };
@@ -1557,9 +1561,12 @@
       }
       const sb = document.getElementById('sync-badge');
       if (sb) {
-        sb.classList.remove('local', 'error');
+        sb.classList.remove('local', 'error', 'connecting');
         if (state.syncStatus === 'cloud') {
           sb.innerHTML = '<span class="sync-dot"></span>' + (state.syncSaving ? 'Syncing…' : 'Live Sync');
+        } else if (state.syncStatus === 'connecting') {
+          sb.classList.add('connecting');
+          sb.innerHTML = '<span class="sync-dot"></span>Connecting…';
         } else if (state.syncStatus === 'error') {
           sb.classList.add('error');
           sb.innerHTML = '<span class="sync-dot"></span>Sync Err';
@@ -2125,29 +2132,54 @@
       const body = document.getElementById('sync-modal-body');
       let statusHtml = '';
       if (state.syncStatus === 'cloud') {
+        const providerLabel = state.syncProvider || 'Firebase Cloud';
         statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--emerald-soft);border:1px solid var(--emerald);margin-bottom:14px">' +
-          '<div style="font-size:14px;font-weight:800;color:var(--emerald)">✓ Connected to Real-Time Cloud Sync</div>' +
+          '<div style="font-size:14px;font-weight:800;color:var(--emerald)">✓ Connected to Live Sync (' + escapeHtml(providerLabel) + ')</div>' +
           '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">Every score, pairing, and matchweek update pushes instantly to all connected phones without refreshing.</div>' +
         '</div>' +
-        '<button class="btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="forcePushSync()">Push Current State Now</button>';
-      } else {
-        const errLine = state.syncError
-          ? '<div class="auth-error show" style="margin-top:10px;margin-bottom:0">Error: ' + escapeHtml(state.syncError) + '</div>'
-          : '';
-        statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--gold-soft);border:1px solid var(--gold);margin-bottom:14px">' +
-          '<div style="font-size:14px;font-weight:800;color:var(--gold)">Local Mode Only (Not Syncing Across Phones)</div>' +
-          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">GitHub Pages is static hosting, so scores stay on this device until your free Firebase project keys are pasted into <code>GITHUB_PAGES_FIREBASE_CONFIG</code> at the bottom of <code>index.html</code>.</div>' +
-          errLine +
+        '<div style="display:flex;gap:8px">' +
+          '<button class="btn-primary" style="flex:1;justify-content:center;padding:11px" onclick="forcePushSync()">Push Current State Now</button>' +
+          '<button class="btn-secondary" onclick="closeModal(\'sync-modal\')">Close</button>' +
+        '</div>';
+      } else if (state.syncStatus === 'connecting') {
+        statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--blue-soft);border:1px solid var(--blue);margin-bottom:14px">' +
+          '<div style="font-size:14px;font-weight:800;color:var(--blue)">Connecting to Firebase (shilaifcup)…</div>' +
+          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">Establishing a live connection to Firestore / Realtime Database. This usually takes 1–3 seconds.</div>' +
         '</div>' +
-        '<div style="font-size:12px;font-weight:800;margin-bottom:6px">3-Step Free Setup for GitHub Pages:</div>' +
-        '<ol style="padding-left:18px;font-size:12px;color:var(--text-secondary);display:flex;flex-direction:column;gap:5px;margin-bottom:12px">' +
-          '<li>Create a free project at <strong>console.firebase.google.com</strong>, enable <strong>Firestore Database</strong> and <strong>Authentication → Anonymous</strong>.</li>' +
-          '<li>In Project Settings → Web App, copy your <code>firebaseConfig</code> values into <code>GITHUB_PAGES_FIREBASE_CONFIG</code> near the bottom of <code>index.html</code> and push to GitHub.</li>' +
-          '<li>Set Firestore Rules so authenticated users can read/write <code>/artifacts/shilaif-cup/public/data/{document=**}</code>.</li>' +
-        '</ol>' +
+        '<div style="display:flex;gap:8px">' +
+          '<button class="btn-secondary" style="flex:1;justify-content:center" onclick="retryCloudSync()">Retry Now</button>' +
+          '<button class="btn-secondary" onclick="closeModal(\'sync-modal\')">Close</button>' +
+        '</div>';
+      } else if (state.syncStatus === 'error') {
+        const diag = state.syncDiagnostics || {};
+        const diagLines = [];
+        if (diag.auth) diagLines.push('Auth: ' + diag.auth);
+        if (diag.firestore) diagLines.push('Firestore: ' + diag.firestore);
+        if (diag.rtdb) diagLines.push('Realtime DB: ' + diag.rtdb);
+        if (!diagLines.length && state.syncError) diagLines.push(state.syncError);
+        const host = window.location.hostname || window.location.protocol;
+        statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--red-soft);border:1px solid var(--red);margin-bottom:14px">' +
+          '<div style="font-size:14px;font-weight:800;color:var(--red)">Cloud Sync Blocked — Running Locally</div>' +
+          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">Your <code>shilaifcup</code> Firebase config is loaded, but Firebase rejected the connection from <code>' + escapeHtml(host) + '</code>:</div>' +
+          '<div class="code-box" style="margin-top:8px;color:var(--red)">' + escapeHtml(diagLines.join('\n')) + '</div>' +
+        '</div>' +
+        '<div style="font-size:12px;font-weight:800;margin-bottom:6px">Quick Fix (Option A — Realtime Database Rules):</div>' +
+        '<div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px">In Firebase Console → <strong>Realtime Database → Rules</strong>, paste &amp; publish:</div>' +
+        '<div class="code-box" id="sync-rtdb-rules">{\n  "rules": {\n    "shilaif_cup": {\n      ".read": true,\n      ".write": true\n    }\n  }\n}</div>' +
+        '<div style="font-size:12px;font-weight:800;margin:10px 0 6px">Or Option B — Firestore Rules (+ Enable Anonymous Auth):</div>' +
         '<div class="code-box" id="sync-rules-snippet">rules_version = \'2\';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /artifacts/{appId}/public/data/{document=**} {\n      allow read, write: if request.auth != null;\n    }\n  }\n}</div>' +
+        '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+          '<button class="btn-primary" style="flex:1;justify-content:center" onclick="retryCloudSync()">↻ Retry Connection</button>' +
+          '<button class="btn-secondary" onclick="copySyncRules(\'sync-rtdb-rules\')">Copy RTDB Rules</button>' +
+          '<button class="btn-secondary" onclick="copySyncRules(\'sync-rules-snippet\')">Copy Firestore Rules</button>' +
+        '</div>';
+      } else {
+        statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--gold-soft);border:1px solid var(--gold);margin-bottom:14px">' +
+          '<div style="font-size:14px;font-weight:800;color:var(--gold)">Local Mode Only (No Cloud Config)</div>' +
+          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">Paste your Firebase project keys into <code>GITHUB_PAGES_FIREBASE_CONFIG</code> at the bottom of <code>index.html</code> to enable live syncing.</div>' +
+        '</div>' +
         '<div style="display:flex;gap:8px;margin-top:12px">' +
-          '<button class="btn-secondary" style="flex:1;justify-content:center" onclick="copySyncRules()">Copy Firestore Rules</button>' +
+          '<button class="btn-primary" style="flex:1;justify-content:center" onclick="retryCloudSync()">↻ Retry Connection</button>' +
           '<button class="btn-secondary" onclick="closeModal(\'sync-modal\')">Close</button>' +
         '</div>';
       }
@@ -2155,8 +2187,8 @@
       document.getElementById('sync-modal').classList.add('open');
     };
 
-    window.copySyncRules = function () {
-      const el = document.getElementById('sync-rules-snippet');
+    window.copySyncRules = function (elId) {
+      const el = document.getElementById(elId || 'sync-rules-snippet');
       if (!el) return;
       try {
         const ta = document.createElement('textarea');
@@ -2165,8 +2197,22 @@
         document.body.appendChild(ta); ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        showToast('Firestore rules copied');
+        showToast('Rules copied to clipboard');
       } catch (e) { showToast('Copy failed'); }
+    };
+
+    window.retryCloudSync = function () {
+      state.syncStatus = 'connecting';
+      state.syncError = null;
+      state.syncDiagnostics = null;
+      renderApp();
+      if (document.getElementById('sync-modal').classList.contains('open')) openSyncModal();
+      if (typeof window.__retryCloudSync === 'function') {
+        window.__retryCloudSync();
+      } else {
+        showToast('Reloading page to reconnect…');
+        setTimeout(function () { window.location.reload(); }, 400);
+      }
     };
 
     window.forcePushSync = function () {
@@ -2417,6 +2463,7 @@
       safeSet(STORAGE_KEY, JSON.stringify(state.data));
       try { if (bc) bc.postMessage({ type: 'league_update', payload: state.data, updatedAt: now }); } catch (e) {}
       if (window.LeagueSync && typeof window.LeagueSync.save === 'function') {
+        state.pendingCloudPush = false;
         state.syncSaving = true;
         renderApp();
         window.LeagueSync.save(state.data, now, state.syncClientId).then(function (ok) {
@@ -2424,6 +2471,8 @@
           if (!ok && state.syncStatus === 'error') showToast('Cloud sync failed — tap Sync Err');
           renderApp();
         });
+      } else {
+        state.pendingCloudPush = true;
       }
     }
 
@@ -2433,14 +2482,33 @@
       const isSelfEcho = meta && meta.updatedBy === state.syncClientId;
       state.syncStatus = 'cloud';
       state.syncError = null;
+      state.syncDiagnostics = null;
+      if (meta && meta.provider) state.syncProvider = meta.provider;
       if (isSelfEcho) { renderApp(); return; }
-      if (remoteTs && remoteTs < state.lastUpdatedAt) { renderApp(); return; }
       if (remoteTs) state.lastUpdatedAt = remoteTs;
       state.data = normalizeData(remote);
       safeSet(STORAGE_KEY, JSON.stringify(state.data));
       renderApp();
       if (state.scoreModal) renderScoreModal();
       showToast('Live scores updated');
+    };
+
+    window.__onCloudSyncStatus = function (status, errMsg, provider, diagnostics) {
+      state.syncStatus = status;
+      state.syncError = errMsg || null;
+      if (provider !== undefined) state.syncProvider = provider || '';
+      if (diagnostics !== undefined) state.syncDiagnostics = diagnostics || null;
+      renderApp();
+      const modal = document.getElementById('sync-modal');
+      if (modal && modal.classList.contains('open')) openSyncModal();
+    };
+
+    window.__getLeagueState = function () { return state.data; };
+    window.__getSyncMeta = function () { return { updatedAt: state.lastUpdatedAt || Date.now(), clientId: state.syncClientId }; };
+    window.__consumePendingPush = function () {
+      if (!state.pendingCloudPush) return false;
+      state.pendingCloudPush = false;
+      return true;
     };
 
     window.__onCloudSyncStatus = function (status, errMsg) {
@@ -2486,6 +2554,15 @@
       try {
         renderApp();
         setupMobileHeaderScroll();
+        /* Watchdog in case ES module script is blocked (e.g. opened via file://) */
+        setTimeout(function () {
+          if (!window.__cloudSyncBooted && state.syncStatus === 'connecting') {
+            const msg = window.location.protocol === 'file:'
+              ? 'Opened via file:// which blocks live sync modules. Open your https:// GitHub Pages URL instead.'
+              : 'Firebase module script did not initialize. Check network access to gstatic.com.';
+            window.__onCloudSyncStatus('error', msg, '', { auth: msg });
+          }
+        }, 6000);
       } catch (err) {
         const r = document.getElementById('app-root');
         if (r) r.innerHTML = '<div class="card card-pad">Unable to render app. Please refresh.</div>';
@@ -2499,11 +2576,12 @@
   })();
   </script>
 
-  <!-- ISOLATED NON-BLOCKING FIREBASE REAL-TIME SYNC -->
+  <!-- ISOLATED NON-BLOCKING FIREBASE REAL-TIME SYNC (FIRESTORE + REALTIME DB) -->
   <script type="module">
     /* =========================================================================
        GITHUB PAGES LIVE SYNC CONFIGURATION:
        Connected to the shilaifcup Firebase project for instant multi-device sync.
+       Supports both Cloud Firestore and Firebase Realtime Database automatically.
        ========================================================================= */
     const GITHUB_PAGES_FIREBASE_CONFIG = {
       apiKey: "AIzaSyDLb6WrkJEiyQZ7s60dpStErD5SiyNkteI",
@@ -2516,118 +2594,237 @@
       measurementId: "G-X9QZEZLXD2"
     };
 
-    (async function initCloudSync() {
+    window.__cloudSyncBooted = true;
+    let activeUnsub = null;
+    let firebaseAppInstance = null;
+
+    function parseValidCfg(raw) {
+      if (!raw) return null;
+      try {
+        const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (obj && obj.apiKey && obj.projectId) return obj;
+      } catch (e) {}
+      return null;
+    }
+
+    function withTimeout(promise, ms, label) {
+      return Promise.race([
+        promise,
+        new Promise(function (_, reject) {
+          setTimeout(function () { reject(new Error(label + ' timed out')); }, ms);
+        })
+      ]);
+    }
+
+    async function initCloudSync() {
+      if (activeUnsub) {
+        try { activeUnsub(); } catch (e) {}
+        activeUnsub = null;
+      }
+      const diagnostics = {};
       try {
         let cfg = null;
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-        } else if (typeof window.__firebase_config !== 'undefined' && window.__firebase_config) {
-          cfg = typeof window.__firebase_config === 'string' ? JSON.parse(window.__firebase_config) : window.__firebase_config;
-        } else if (GITHUB_PAGES_FIREBASE_CONFIG.apiKey && GITHUB_PAGES_FIREBASE_CONFIG.projectId) {
-          cfg = GITHUB_PAGES_FIREBASE_CONFIG;
-        }
+        if (typeof __firebase_config !== 'undefined') cfg = parseValidCfg(__firebase_config);
+        if (!cfg && typeof window.__firebase_config !== 'undefined') cfg = parseValidCfg(window.__firebase_config);
+        if (!cfg) cfg = parseValidCfg(GITHUB_PAGES_FIREBASE_CONFIG);
 
-        if (!cfg || !cfg.apiKey || !cfg.projectId) {
-          if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('local', null);
+        if (!cfg) {
+          if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('local', null, '', null);
           return;
         }
 
-        const appId = typeof __app_id !== 'undefined'
-          ? __app_id
-          : (typeof window.__app_id !== 'undefined' ? window.__app_id : 'shilaif-cup');
+        if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('connecting', null, '', null);
 
-        const mods = await Promise.all([
+        const appId = typeof __app_id !== 'undefined' && __app_id
+          ? __app_id
+          : (typeof window.__app_id !== 'undefined' && window.__app_id ? window.__app_id : 'shilaif-cup');
+
+        const imports = [
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
-        ]);
+        ];
+        if (cfg.databaseURL) {
+          imports.push(import('https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js'));
+        }
+
+        const mods = await withTimeout(Promise.all(imports), 10000, 'Firebase SDK load');
         const initializeApp = mods[0].initializeApp;
+        const getApps = mods[0].getApps;
         const getAuth = mods[1].getAuth;
         const signInWithCustomToken = mods[1].signInWithCustomToken;
         const signInAnonymously = mods[1].signInAnonymously;
         const getFirestore = mods[2].getFirestore;
         const doc = mods[2].doc;
+        const getDoc = mods[2].getDoc;
         const onSnapshot = mods[2].onSnapshot;
         const setDoc = mods[2].setDoc;
+        const rtdbMod = mods[3] || null;
 
-        const app = initializeApp(cfg);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        const existingApps = getApps();
+        const app = existingApps.length ? existingApps[0] : initializeApp(cfg);
+        firebaseAppInstance = app;
 
-        const initialToken = typeof __initial_auth_token !== 'undefined'
-          ? __initial_auth_token
-          : (typeof window.__initial_auth_token !== 'undefined' ? window.__initial_auth_token : null);
-
-        if (initialToken) {
-          await signInWithCustomToken(auth, initialToken);
-        } else {
-          await signInAnonymously(auth);
+        /* 1. Try Firebase Auth (non-fatal if DB rules allow public access) */
+        try {
+          const auth = getAuth(app);
+          if (!auth.currentUser) {
+            const initialToken = typeof __initial_auth_token !== 'undefined' && __initial_auth_token
+              ? __initial_auth_token
+              : (typeof window.__initial_auth_token !== 'undefined' && window.__initial_auth_token ? window.__initial_auth_token : null);
+            if (initialToken) {
+              await withTimeout(signInWithCustomToken(auth, initialToken), 7000, 'Custom auth');
+            } else {
+              await withTimeout(signInAnonymously(auth), 7000, 'Anonymous auth');
+            }
+          }
+        } catch (authErr) {
+          diagnostics.auth = (authErr && (authErr.code || authErr.message)) || 'Anonymous sign-in failed';
         }
 
-        if (!auth.currentUser) {
-          if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', 'Anonymous authentication failed');
-          return;
-        }
-
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'league_state', 'main');
-        let pendingSave = null;
-
-        async function writeLeagueDoc(data, updatedAt, clientId) {
-          if (!auth.currentUser) return false;
+        /* 2. Try Realtime Database first when databaseURL is present (fast & instant) */
+        if (rtdbMod && cfg.databaseURL) {
           try {
-            await setDoc(ref, {
-              payload: JSON.stringify(data),
-              updatedAt: updatedAt || Date.now(),
-              updatedBy: clientId || 'unknown'
-            }, { merge: true });
-            if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null);
-            return true;
-          } catch (err) {
-            if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', err && err.message ? err.message : 'Write denied');
-            return false;
-          }
-        }
+            const rtdb = rtdbMod.getDatabase(app, cfg.databaseURL);
+            const rtdbRef = rtdbMod.ref(rtdb, 'shilaif_cup/league_state');
 
-        window.LeagueSync = {
-          save: function (data, updatedAt, clientId) {
-            pendingSave = { data: data, updatedAt: updatedAt, clientId: clientId };
-            return writeLeagueDoc(data, updatedAt, clientId);
-          }
-        };
+            const writeRtdb = async function (data, updatedAt, clientId) {
+              try {
+                await withTimeout(rtdbMod.set(rtdbRef, {
+                  payload: JSON.stringify(data),
+                  updatedAt: updatedAt || Date.now(),
+                  updatedBy: clientId || 'unknown'
+                }), 7000, 'Realtime DB write');
+                if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null, 'Realtime DB', null);
+                return true;
+              } catch (err) {
+                const msg = (err && (err.code || err.message)) || 'Realtime DB write denied';
+                if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', msg, '', { rtdb: msg, auth: diagnostics.auth });
+                return false;
+              }
+            };
 
-        if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null);
-
-        onSnapshot(ref, function (snap) {
-          if (snap.exists() && snap.data().payload) {
-            try {
-              const docData = snap.data();
-              if (window.__onCloudLeagueUpdate) {
-                window.__onCloudLeagueUpdate(JSON.parse(docData.payload), {
-                  updatedAt: docData.updatedAt || 0,
-                  updatedBy: docData.updatedBy || ''
+            const initialSnap = await withTimeout(rtdbMod.get(rtdbRef), 6000, 'Realtime DB read');
+            if (initialSnap.exists() && initialSnap.val() && initialSnap.val().payload) {
+              const val = initialSnap.val();
+              if (window.__consumePendingPush && window.__consumePendingPush() && window.__getLeagueState) {
+                const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
+                await writeRtdb(window.__getLeagueState(), meta.updatedAt, meta.clientId);
+              } else if (window.__onCloudLeagueUpdate) {
+                window.__onCloudLeagueUpdate(JSON.parse(val.payload), {
+                  updatedAt: val.updatedAt || 0,
+                  updatedBy: val.updatedBy || '',
+                  provider: 'Realtime DB'
                 });
               }
-            } catch (e) {}
+            } else if (window.__getLeagueState) {
+              const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
+              const seeded = await writeRtdb(window.__getLeagueState(), meta.updatedAt, meta.clientId);
+              if (!seeded) throw new Error('Realtime DB write denied');
+            }
+
+            window.LeagueSync = { save: writeRtdb };
+            activeUnsub = rtdbMod.onValue(rtdbRef, function (snap) {
+              if (snap.exists() && snap.val() && snap.val().payload) {
+                try {
+                  const val = snap.val();
+                  if (window.__onCloudLeagueUpdate) {
+                    window.__onCloudLeagueUpdate(JSON.parse(val.payload), {
+                      updatedAt: val.updatedAt || 0,
+                      updatedBy: val.updatedBy || '',
+                      provider: 'Realtime DB'
+                    });
+                  }
+                } catch (e) {}
+              }
+            }, function (err) {
+              const msg = (err && (err.code || err.message)) || 'Realtime DB listener error';
+              if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', msg, '', { rtdb: msg, auth: diagnostics.auth });
+            });
+
+            if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null, 'Realtime DB', null);
+            return;
+          } catch (rtdbErr) {
+            diagnostics.rtdb = (rtdbErr && (rtdbErr.code || rtdbErr.message)) || 'Realtime DB unavailable';
+          }
+        }
+
+        /* 3. Fallback to Cloud Firestore */
+        try {
+          const db = getFirestore(app);
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'league_state', 'main');
+
+          const writeFirestore = async function (data, updatedAt, clientId) {
+            try {
+              await withTimeout(setDoc(ref, {
+                payload: JSON.stringify(data),
+                updatedAt: updatedAt || Date.now(),
+                updatedBy: clientId || 'unknown'
+              }, { merge: true }), 7000, 'Firestore write');
+              if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null, 'Firestore', null);
+              return true;
+            } catch (err) {
+              const msg = (err && (err.code || err.message)) || 'Firestore write denied';
+              if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', msg, '', { firestore: msg, auth: diagnostics.auth });
+              return false;
+            }
+          };
+
+          const firstSnap = await withTimeout(getDoc(ref), 6000, 'Firestore read');
+          if (firstSnap.exists() && firstSnap.data().payload) {
+            const docData = firstSnap.data();
+            if (window.__consumePendingPush && window.__consumePendingPush() && window.__getLeagueState) {
+              const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
+              await writeFirestore(window.__getLeagueState(), meta.updatedAt, meta.clientId);
+            } else if (window.__onCloudLeagueUpdate) {
+              window.__onCloudLeagueUpdate(JSON.parse(docData.payload), {
+                updatedAt: docData.updatedAt || 0,
+                updatedBy: docData.updatedBy || '',
+                provider: 'Firestore'
+              });
+            }
           } else if (window.__getLeagueState) {
             const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
-            writeLeagueDoc(window.__getLeagueState(), meta.updatedAt, meta.clientId);
+            const seeded = await writeFirestore(window.__getLeagueState(), meta.updatedAt, meta.clientId);
+            if (!seeded) throw new Error('Firestore write denied');
           }
-        }, function (err) {
-          if (window.__onCloudSyncStatus) {
-            window.__onCloudSyncStatus('error', err && err.message ? err.message : 'Realtime listener error');
-          }
-        });
 
-        if (pendingSave) {
-          writeLeagueDoc(pendingSave.data, pendingSave.updatedAt, pendingSave.clientId);
-          pendingSave = null;
+          window.LeagueSync = { save: writeFirestore };
+          activeUnsub = onSnapshot(ref, function (snap) {
+            if (snap.exists() && snap.data().payload) {
+              try {
+                const docData = snap.data();
+                if (window.__onCloudLeagueUpdate) {
+                  window.__onCloudLeagueUpdate(JSON.parse(docData.payload), {
+                    updatedAt: docData.updatedAt || 0,
+                    updatedBy: docData.updatedBy || '',
+                    provider: 'Firestore'
+                  });
+                }
+              } catch (e) {}
+            }
+          }, function (err) {
+            const msg = (err && (err.code || err.message)) || 'Firestore listener error';
+            if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', msg, '', { firestore: msg, auth: diagnostics.auth });
+          });
+
+          if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('cloud', null, 'Firestore', null);
+          return;
+        } catch (fsErr) {
+          diagnostics.firestore = (fsErr && (fsErr.code || fsErr.message)) || 'Firestore unavailable';
         }
+
+        const summary = diagnostics.rtdb || diagnostics.firestore || diagnostics.auth || 'Unable to connect to Firebase';
+        if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', summary, '', diagnostics);
       } catch (err) {
-        if (window.__onCloudSyncStatus) {
-          window.__onCloudSyncStatus('error', err && err.message ? err.message : 'Sync initialization failed');
-        }
+        const msg = (err && (err.code || err.message)) || 'Sync initialization failed';
+        diagnostics.init = msg;
+        if (window.__onCloudSyncStatus) window.__onCloudSyncStatus('error', msg, '', diagnostics);
       }
-    })();
+    }
+
+    window.__retryCloudSync = initCloudSync;
+    initCloudSync();
   </script>
 </body>
 </html>
