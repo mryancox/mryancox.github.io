@@ -2,7 +2,10 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" id="meta-theme-color" content="#090d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Race to the Shilaif Cup — Live 9-Hole Match Play</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%2310b981%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23059669%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22url(%23g)%22%2F%3E%3Cg%20transform%3D%22translate(10%2C10)%20scale(1.375)%22%3E%3Ccircle%20cx%3D%2215.5%22%20cy%3D%224.2%22%20r%3D%221.3%22%20fill%3D%22%23ffffff%22%2F%3E%3Cpath%20d%3D%22M15.5%205.2L17.4%208.6C18.8%209.2%2019.6%2010.2%2019.8%2011.4H11.2C11.4%2010.2%2012.2%209.2%2013.6%208.6L15.5%205.2Z%22%20fill%3D%22%23ffffff%22%2F%3E%3Cpath%20d%3D%22M11.6%2012.2H19.4C19.2%2014.3%2018.2%2015.8%2018.8%2017.7C19.5%2019.8%2020.5%2021.8%2019.8%2024.4C19.4%2025.8%2018.5%2026.8%2019.6%2028H11.4C12.5%2026.8%2011.6%2025.8%2011.2%2024.4C10.5%2021.8%2011.5%2019.8%2012.2%2017.7C12.8%2015.8%2011.8%2014.3%2011.6%2012.2Z%22%20fill%3D%22%23ffffff%22%2F%3E%3Cpath%20d%3D%22M12.1%2019.8C9.2%2019.3%206.8%2017.4%205.2%2013.9C4.7%2012.8%203.9%2011.7%203.2%2011.3C4.8%2011.1%206.4%2011.9%207.6%2013.4C8.9%2015.1%2010.3%2016.4%2012.6%2016.7L12.1%2019.8Z%22%20fill%3D%22%23ffffff%22%2F%3E%3Cpath%20d%3D%22M18.9%2013.2C22.4%2012.5%2025.4%2014.4%2025.7%2017.6C26%2020.9%2023.5%2023.7%2019.5%2024.2%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" />
   <style>
@@ -193,18 +196,33 @@
     /* =========================================================================
        3. HEADER & LIQUID GLASS BOTTOM DOCK
        ========================================================================= */
+    .ios-status-shield {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: env(safe-area-inset-top, 0px);
+      background-color: var(--bg);
+      z-index: 60;
+      pointer-events: none;
+      transition: background-color 0.22s ease;
+    }
     .app-header {
       position: sticky; top: 0; z-index: 40;
+      padding-top: env(safe-area-inset-top, 0px);
       background: var(--header-bg);
       backdrop-filter: blur(22px) saturate(180%);
       -webkit-backdrop-filter: blur(22px) saturate(180%);
       border-bottom: 1px solid var(--border);
-      transition: transform 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
-      will-change: transform;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease, background-color 0.22s ease;
+      will-change: transform, opacity;
     }
     @media (max-width: 768px) {
       .app-header.header-hidden {
-        transform: translateY(-105%);
+        transform: translate3d(0, -105%, 0);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease, background-color 0.22s ease;
       }
     }
     .header-inner {
@@ -624,6 +642,9 @@
   </style>
 </head>
 <body>
+  <!-- iOS STATUS BAR COLOUR SHIELD -->
+  <div class="ios-status-shield" aria-hidden="true"></div>
+
   <!-- STICKY iOS FROSTED HEADER -->
   <header class="app-header">
     <div class="container header-inner">
@@ -791,6 +812,10 @@
     function applyTheme(t) {
       const mode = t === 'light' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', mode);
+      const statusBg = mode === 'light' ? '#f2f2f7' : '#090d12';
+      document.documentElement.style.backgroundColor = statusBg;
+      const themeMeta = document.getElementById('meta-theme-color');
+      if (themeMeta) themeMeta.setAttribute('content', statusBg);
       const sun = document.getElementById('icon-sun');
       const moon = document.getElementById('icon-moon');
       if (sun) sun.style.display = mode === 'dark' ? 'block' : 'none';
@@ -2135,10 +2160,16 @@
         const providerLabel = state.syncProvider || 'Firebase Cloud';
         statusHtml = '<div style="padding:14px;border-radius:15px;background:var(--emerald-soft);border:1px solid var(--emerald);margin-bottom:14px">' +
           '<div style="font-size:14px;font-weight:800;color:var(--emerald)">✓ Connected to Live Sync (' + escapeHtml(providerLabel) + ')</div>' +
-          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">Every score, pairing, and matchweek update pushes instantly to all connected phones without refreshing.</div>' +
+          '<div style="font-size:12px;color:var(--text-secondary);margin-top:4px">' +
+            (state.scorer
+              ? 'Every score, pairing, and matchweek update pushes instantly to all connected phones without refreshing.'
+              : 'Live scores update automatically in real time. Sign in to your scorer account to push changes to the cloud.') +
+          '</div>' +
         '</div>' +
         '<div style="display:flex;gap:8px">' +
-          '<button class="btn-primary" style="flex:1;justify-content:center;padding:11px" onclick="forcePushSync()">Push Current State Now</button>' +
+          (state.scorer
+            ? '<button class="btn-primary" style="flex:1;justify-content:center;padding:11px" onclick="forcePushSync()">Push Current State Now</button>'
+            : '<button class="btn-primary" style="flex:1;justify-content:center;padding:11px;background:var(--blue-solid)" onclick="closeModal(\'sync-modal\');openAuthModal()">Sign In to Push</button>') +
           '<button class="btn-secondary" onclick="closeModal(\'sync-modal\')">Close</button>' +
         '</div>';
       } else if (state.syncStatus === 'connecting') {
@@ -2216,6 +2247,10 @@
     };
 
     window.forcePushSync = function () {
+      if (!state.scorer) {
+        showToast('Sign in to push live sync');
+        return;
+      }
       persistData();
       showToast('Synced to cloud');
       closeModal('sync-modal');
@@ -2462,6 +2497,7 @@
       state.lastUpdatedAt = now;
       safeSet(STORAGE_KEY, JSON.stringify(state.data));
       try { if (bc) bc.postMessage({ type: 'league_update', payload: state.data, updatedAt: now }); } catch (e) {}
+      if (!state.scorer) return;
       if (window.LeagueSync && typeof window.LeagueSync.save === 'function') {
         state.pendingCloudPush = false;
         state.syncSaving = true;
@@ -2503,26 +2539,20 @@
       if (modal && modal.classList.contains('open')) openSyncModal();
     };
 
+    window.__isScorerLoggedIn = function () { return Boolean(state.scorer); };
     window.__getLeagueState = function () { return state.data; };
     window.__getSyncMeta = function () { return { updatedAt: state.lastUpdatedAt || Date.now(), clientId: state.syncClientId }; };
     window.__consumePendingPush = function () {
-      if (!state.pendingCloudPush) return false;
+      if (!state.pendingCloudPush || !state.scorer) return false;
       state.pendingCloudPush = false;
       return true;
     };
 
-    window.__onCloudSyncStatus = function (status, errMsg) {
-      state.syncStatus = status;
-      state.syncError = errMsg || null;
-      renderApp();
-    };
-
-    window.__getLeagueState = function () { return state.data; };
-    window.__getSyncMeta = function () { return { updatedAt: state.lastUpdatedAt || Date.now(), clientId: state.syncClientId }; };
-
-    /* MOBILE SCROLL-TO-HIDE HEADER */
+    /* MOBILE SCROLL-TO-HIDE HEADER (FLUID HIDE & DELAYED REVEAL) */
     function setupMobileHeaderScroll() {
-      let lastY = window.scrollY || 0;
+      let lastY = Math.max(0, window.scrollY || 0);
+      let scrollDownAccum = 0;
+      let scrollUpAccum = 0;
       let ticking = false;
       window.addEventListener('scroll', function () {
         if (ticking) return;
@@ -2532,19 +2562,41 @@
           const hdr = document.querySelector('.app-header');
           if (!hdr) return;
           const curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
-          if (window.innerWidth > 768 || curY <= 24) {
+          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+          if (window.innerWidth > 768 || curY <= 20) {
             hdr.classList.remove('header-hidden');
+            scrollDownAccum = 0;
+            scrollUpAccum = 0;
             lastY = curY;
             return;
           }
-          const delta = curY - lastY;
-          if (Math.abs(delta) < 6) return;
-          if (delta > 0 && curY > 64) {
-            hdr.classList.add('header-hidden');
-          } else if (delta < 0) {
-            hdr.classList.remove('header-hidden');
+
+          /* Ignore iOS bottom rubber-band bounce */
+          if (maxScroll > 0 && curY >= maxScroll - 4) {
+            lastY = curY;
+            return;
           }
+
+          const delta = curY - lastY;
           lastY = curY;
+          if (Math.abs(delta) < 1) return;
+
+          if (delta > 0) {
+            /* Scrolling down page: accumulate smoothly before hiding */
+            scrollDownAccum += delta;
+            scrollUpAccum = 0;
+            if (curY > 72 && scrollDownAccum >= 28) {
+              hdr.classList.add('header-hidden');
+            }
+          } else {
+            /* Swiping back down (scrolling up): require longer swipe before revealing */
+            scrollUpAccum += Math.abs(delta);
+            scrollDownAccum = 0;
+            if (scrollUpAccum >= 105) {
+              hdr.classList.remove('header-hidden');
+            }
+          }
         });
       }, { passive: true });
     }
@@ -2689,6 +2741,7 @@
             const rtdbRef = rtdbMod.ref(rtdb, 'shilaif_cup/league_state');
 
             const writeRtdb = async function (data, updatedAt, clientId) {
+              if (!window.__isScorerLoggedIn || !window.__isScorerLoggedIn()) return false;
               try {
                 await withTimeout(rtdbMod.set(rtdbRef, {
                   payload: JSON.stringify(data),
@@ -2707,7 +2760,7 @@
             const initialSnap = await withTimeout(rtdbMod.get(rtdbRef), 6000, 'Realtime DB read');
             if (initialSnap.exists() && initialSnap.val() && initialSnap.val().payload) {
               const val = initialSnap.val();
-              if (window.__consumePendingPush && window.__consumePendingPush() && window.__getLeagueState) {
+              if (window.__isScorerLoggedIn && window.__isScorerLoggedIn() && window.__consumePendingPush && window.__consumePendingPush() && window.__getLeagueState) {
                 const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
                 await writeRtdb(window.__getLeagueState(), meta.updatedAt, meta.clientId);
               } else if (window.__onCloudLeagueUpdate) {
@@ -2717,7 +2770,7 @@
                   provider: 'Realtime DB'
                 });
               }
-            } else if (window.__getLeagueState) {
+            } else if (window.__isScorerLoggedIn && window.__isScorerLoggedIn() && window.__getLeagueState) {
               const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
               const seeded = await writeRtdb(window.__getLeagueState(), meta.updatedAt, meta.clientId);
               if (!seeded) throw new Error('Realtime DB write denied');
@@ -2755,6 +2808,7 @@
           const ref = doc(db, 'artifacts', appId, 'public', 'data', 'league_state', 'main');
 
           const writeFirestore = async function (data, updatedAt, clientId) {
+            if (!window.__isScorerLoggedIn || !window.__isScorerLoggedIn()) return false;
             try {
               await withTimeout(setDoc(ref, {
                 payload: JSON.stringify(data),
@@ -2773,7 +2827,7 @@
           const firstSnap = await withTimeout(getDoc(ref), 6000, 'Firestore read');
           if (firstSnap.exists() && firstSnap.data().payload) {
             const docData = firstSnap.data();
-            if (window.__consumePendingPush && window.__consumePendingPush() && window.__getLeagueState) {
+            if (window.__isScorerLoggedIn && window.__isScorerLoggedIn() && window.__consumePendingPush && window.__consumePendingPush() && window.__getLeagueState) {
               const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
               await writeFirestore(window.__getLeagueState(), meta.updatedAt, meta.clientId);
             } else if (window.__onCloudLeagueUpdate) {
@@ -2783,7 +2837,7 @@
                 provider: 'Firestore'
               });
             }
-          } else if (window.__getLeagueState) {
+          } else if (window.__isScorerLoggedIn && window.__isScorerLoggedIn() && window.__getLeagueState) {
             const meta = window.__getSyncMeta ? window.__getSyncMeta() : {};
             const seeded = await writeFirestore(window.__getLeagueState(), meta.updatedAt, meta.clientId);
             if (!seeded) throw new Error('Firestore write denied');
